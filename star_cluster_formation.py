@@ -30,10 +30,12 @@ If using the command line, navigate to the directory containing the script and r
 
 4. You can find the generated audio file saved as 'StarClusterFormation.wav'.
 
+Credit: Thank you to Daniel Hayton for porting this code from STRAUSS v1 to v1.5
+
 """
 
 # Whether to display data plots (change as applicable)
-view_plots = False
+view_plots = True
 
 from strauss.audio_figure import AudioFigure
 from scipy.optimize import curve_fit
@@ -43,7 +45,7 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 from pathlib import Path
 
-afig = AudioFigure()
+
 
 seed = 35  # set random number generator seed so can have conistent results
 sonification_length = 20  # set sonification length
@@ -174,6 +176,7 @@ rescaled_x = (x_positions - np.min(x_positions)) / (np.max(x_positions) - np.min
 pitch_jitter = np.random.normal(0, 0.01, len(x_positions))
 
 # Sonify star formation and add to the 'Audio Figure'
+afig = AudioFigure()
 afig.sonify(formation_times, 
                current_star_formation_rate, 
                current_star_formation_rate,
@@ -181,7 +184,9 @@ afig.sonify(formation_times,
                pitch_jitter,
                duration=sonification_length,
                style='styles/Star Harp.yml',
-               level="20 db")
+               level="20 db",
+               name='harp'
+               )
 
 
 # Calculate Data for the Gas Cloud Conversion into Stars (Reduction in volume)
@@ -208,7 +213,9 @@ if view_plots:
 afig.sonify(time_array, 
                cloud_collapse, 
                duration=sonification_length,
-               style="styles/Gas Synth.yml",)
+               style="styles/Gas Synth.yml",
+               name='gas_cloud'
+               )
 
 # Spectraliser for gas cloud collapse
 
@@ -276,13 +283,32 @@ if view_plots:
     plt.title('Gas Cloud Spectrum')
     plt.show()
 
-# # Sonify spectraliser
-# afig.sonify([spec_stack.T], 
-#                [1], 
-#                duration=sonification_length,
-#                style="styles/Spectral Gas.yml")
+# Sonify spectraliser
+afig.sonify([spec_stack.T], 
+               [1], 
+               duration=sonification_length,
+               style="styles/Spectral Gas.yml",
+               name='spectraliser'
+               )
 
-# # Write all 3 sonification layers to audio file
-# afig.save('StarClusterFormation.wav')
+# Write all 3 sonification layers to audio file
+afig.save('StarClusterFormation.wav')
 
-afig.animate_mapping(fname='star_formation_animated_plot.mp4', ffmpeg_output=True)
+# Input arrays
+time_array                      # The full time array (0 - 20 seconds)
+formation_times                 # The event times of the stars forming (including silent events at 0 and 20s)
+current_star_formation_rate     # The rate of formation (Mapped to pitch and volume in the sonification)
+x_positions                     # The horizontal positions of the stars (mapped to pan)
+y_positions                     # The vertical positions
+cloud_collapse                  # The gas cloud reducing in volume
+
+# Get mapping tables for output arrays
+gas_table = afig.get_table(name='gas_cloud', source=0)
+stars_table = afig.get_table(name='harp')
+# (no support for spectraliser mapping tables currently)
+
+# Output arrays
+synth_volume = gas_table[('Volume', '[dB]')].to_numpy()
+harp_volume = stars_table[('Volume', '[dB]')].to_numpy()
+harp_notes = stars_table[('Note', '')].to_numpy()
+harp_pan = stars_table[('Stereo Pan', '[% right]')].to_numpy()
